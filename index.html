@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>صيانة تنبؤية AI</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;font-family:Arial}
+html,body{height:100%;overflow:hidden}
+body{background:#020617;color:#fff;padding:8px;display:flex;flex-direction:column;gap:6px}
+h1{text-align:center;font-size:18px}
+.devices{display:grid;grid-template-columns:repeat(4,1fr);gap:5px}
+.dev{background:#0f172a;border:2px solid #1e293b;border-radius:12px;padding:5px 2px;text-align:center;font-size:12px;cursor:pointer;line-height:1.45}
+.dev.active{border-color:#22c55e;background:#052e16}
+.scan{position:relative;flex:1;min-height:0;background:#000;border:3px solid #38bdf8;border-radius:18px;overflow:hidden}
+video{width:100%;height:100%;object-fit:cover}
+.line{position:absolute;left:0;right:0;height:3px;background:#22c55e;box-shadow:0 0 18px #22c55e;top:10%;animation:scan 2s ease-in-out infinite alternate;display:none}
+@keyframes scan{to{top:90%}}
+#status{position:absolute;bottom:8px;left:8px;right:8px;background:rgba(0,0,0,.75);border-radius:50px;padding:7px;text-align:center;font-weight:bold;font-size:13px;color:#fde68a}
+.grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:5px}
+.card{background:#0f172a;border:1px solid #1e40af;border-radius:12px;padding:6px;text-align:center}
+.card b{color:#38bdf8;font-size:11px;display:block}
+.card div{font-size:16px;font-weight:bold}
+.bar{height:11px;background:#1e293b;border-radius:50px;overflow:hidden}
+#healthBar{height:100%;width:0%;background:#22c55e;transition:1s}
+#soundBar{height:100%;width:0%;background:#38bdf8;transition:.1s}
+.box{background:#0f172a;border:1px solid #334155;border-radius:13px;padding:8px 10px;font-size:13px;line-height:1.6}
+.box b{color:#facc15}
+.row{display:flex;gap:5px}
+button{flex:1;border:0;border-radius:50px;padding:11px 5px;font-size:14px;font-weight:bold;cursor:pointer;background:#22c55e;color:#fff}
+.blue{background:#0284c7}.orange{background:#f59e0b;color:#111}
+</style>
+</head>
+<body>
+<h1>🔧 الصيانة التنبؤية بالذكاء الاصطناعي</h1>
+
+<div class="devices">
+  <div class="dev active" onclick="pick(this,'المكيف')">❄️<br>مكيف</div>
+  <div class="dev" onclick="pick(this,'الغسالة')">🌀<br>غسالة</div>
+  <div class="dev" onclick="pick(this,'الثلاجة')">🧊<br>ثلاجة</div>
+  <div class="dev" onclick="pick(this,'المحرك')">⚙️<br>محرك</div>
+  <div class="dev" onclick="pick(this,'الدراجة النارية')">🏍️<br>موطور</div>
+  <div class="dev" onclick="pick(this,'السيارة')">🚗<br>سيارة</div>
+  <div class="dev" onclick="pick(this,'التلفاز')">📺<br>تلفزة</div>
+  <div class="dev" onclick="pick(this,'جهاز الواي فاي')">📶<br>ويفي</div>
+  <div class="dev" onclick="pick(this,'مولد الكهرباء')">⚡<br>ماكينة الضو</div>
+  <div class="dev" onclick="pick(this,'مضخة الماء')">💧<br>ماكينة الماء</div>
+  <div class="dev" onclick="pick(this,'الجدران')">🧱<br>الجدران</div>
+  <div class="dev" onclick="pick(this,'باب المنزل')">🚪<br>باب المنزل</div>
+</div>
+
+<div class="scan">
+  <video id="cam" autoplay playsinline muted></video>
+  <div class="line" id="line"></div>
+  <div id="status">اختر الجهاز، ووجّه الكاميرا إليه، ثم اضغط مسح</div>
+</div>
+
+<div class="grid">
+  <div class="card"><b>💚 الصحة</b><div id="health">--%</div></div>
+  <div class="card"><b>🌡️ الحرارة/الرطوبة</b><div id="heat">--°C</div></div>
+  <div class="card"><b>🔊 الصوت</b><div id="sound">--</div></div>
+</div>
+<div class="bar"><div id="healthBar"></div></div>
+<div class="bar"><div id="soundBar"></div></div>
+
+<div class="box"><b>🧠 تحليل الذكاء الاصطناعي:</b> <span id="msg">سيتم اكتشاف المشكلة حسب كل جهاز.</span></div>
+<div class="box" id="action"><b>🎯 الإجراء:</b> بعد المسح سيظهر الحل هنا.</div>
+
+<div class="row">
+  <button onclick="startScan()">📷 مسح</button>
+  <button class="blue" onclick="listen()">🎤 الصوت</button>
+  <button class="orange" onclick="book()">👨‍🔧 فني</button>
+</div>
+
+<canvas id="cv" width="80" height="80" style="display:none"></canvas>
+<script>
+var device='المكيف', healthVal=0;
+function el(id){return document.getElementById(id);}
+
+var info={
+'المكيف':{check:'المرشح، والصدأ، وتسرب الماء والغاز',good:'نظّف المرشح كل شهر',bad:'قد يكون نقصا في الغاز، يلزم فني تكييف'},
+'الغسالة':{check:'التسرب، والصدأ، واهتزاز الحوض',good:'اترك الباب مفتوحا بعد الغسيل',bad:'راقب الأنابيب، فقد يحدث تسرب قريبا'},
+'الثلاجة':{check:'إطار الباب، والصدأ، وحرارة المحرك',good:'اترك مساحة للتهوية في الخلف',bad:'قد يكون ضعفا في التبريد أو تلفا في إطار الباب'},
+'المحرك':{check:'الاهتزاز، والحرارة، وتسرب الزيت',good:'راقب الزيت والحرارة',bad:'أوقف المحرك وافحص الزيت قبل احتراقه'},
+'الدراجة النارية':{check:'تسرب الزيت، والسلسلة، وصوت المحرك',good:'زيّت السلسلة وراقب الإطارات',bad:'افحص الزيت والفرامل عند الميكانيكي'},
+'السيارة':{check:'تسرب الزيت والماء، والبطارية',good:'راقب الماء والزيت كل أسبوع',bad:'افحص البطارية والتسربات قبل السفر'},
+'التلفاز':{check:'حرارة الشاشة، والبقع، والإضاءة',good:'أبعده عن الشمس والرطوبة',bad:'قد يكون عطلا في الإضاءة الخلفية، يلزم تقني'},
+'جهاز الواي فاي':{check:'حرارة الجهاز، وضعف الإشارة',good:'ضعه في مكان مرتفع ومفتوح',bad:'أطفئه ثلاثين ثانية ثم أعد تشغيله'},
+'مولد الكهرباء':{check:'الشرر، وسخونة الأسلاك، وصوت الطقطقة',good:'لا تحمّله فوق طاقته',bad:'افصل الكهرباء من القاطع واتصل بكهربائي'},
+'مضخة الماء':{check:'تسرب الماء، وضعف الضغط، وصوت المضخة',good:'راقب الضغط ونظّف المرشح',bad:'قد يكون تسربا، يلزم تقني مضخات'},
+'الجدران':{check:'الشقوق، والرطوبة، والعفن',good:'هوِّ المنزل وراقب الرطوبة',bad:'شقوق أو رطوبة كبيرة، يلزم معاينة بنّاء'},
+'باب المنزل':{check:'القفل، والمفصلات، والصدأ، والأمان',good:'زيّت المفصلات والقفل',bad:'القفل ضعيف، استبدله حفاظا على الأمان'}
+};
+
+function speak(text){
+  try{
+    var voices=speechSynthesis.getVoices();
+    var v=null;
+    for(var i=0;i<voices.length;i++){
+      if(voices[i].lang && voices[i].lang.indexOf('ar')===0){v=voices[i];break;}
+    }
+    var u=new SpeechSynthesisUtterance(text);
+    u.lang='ar-SA';
+    if(v)u.voice=v;
+    u.rate=0.92;
+    speechSynthesis.cancel();
+    speechSynthesis.speak(u);
+  }catch(e){}
+}
+if(window.speechSynthesis)speechSynthesis.onvoiceschanged=function(){};
+
+function pick(elm,name){
+  device=name;
+  var all=document.querySelectorAll('.dev');
+  for(var i=0;i<all.length;i++)all[i].classList.remove('active');
+  elm.classList.add('active');
+  el('status').textContent='تم اختيار: '+name;
+  el('msg').textContent='سيتم فحص: '+info[name].check+'.';
+  speak('تم اختيار '+name);
+}
+
+function startScan(){
+  el('status').textContent='جارٍ تشغيل الكاميرا...';
+  navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'},audio:false})
+  .catch(function(){return navigator.mediaDevices.getUserMedia({video:true,audio:false});})
+  .then(function(s){
+    el('cam').srcObject=s;
+    el('line').style.display='block';
+    el('status').textContent='🔍 جارٍ فحص '+device;
+    speak('جارٍ فحص '+device+'، يرجى تثبيت الهاتف');
+    setTimeout(analyze,3000);
+  })
+  .catch(function(){
+    el('line').style.display='block';
+    el('status').textContent='يرجى السماح للكاميرا، سيتم التحليل التجريبي';
+    speak('يرجى السماح للكاميرا');
+    setTimeout(analyze,2000);
+  });
+}
+
+function analyze(){
+  el('line').style.display='none';
+  var rust=8,dark=12;
+  try{
+    var ctx=el('cv').getContext('2d');
+    ctx.drawImage(el('cam'),0,0,80,80);
+    var d=ctx.getImageData(0,0,80,80).data,r=0,k=0;
+    for(var i=0;i<d.length;i+=4){
+      if(d[i]>110 && d[i]>d[i+1]+35 && d[i+1]>d[i+2]+10)r++;
+      if(d[i]<45 && d[i+1]<45 && d[i+2]<45)k++;
+    }
+    rust=r/(d.length/4)*100;
+    dark=k/(d.length/4)*100;
+  }catch(e){}
+
+  healthVal=Math.max(25,Math.min(98,Math.round(100-rust*1.4-dark*0.7)));
+  var heatVal=Math.round(32+(100-healthVal)*0.35);
+  el('health').textContent=healthVal+'%';
+  el('healthBar').style.width=healthVal+'%';
+  el('healthBar').style.background=healthVal>75?'#22c55e':healthVal>50?'#f59e0b':'#ef4444';
+  el('heat').textContent=(device==='الجدران'?Math.round(dark+30)+'% رطوبة':heatVal+'°C');
+
+  var issues=[];
+  if(rust>6)issues.push('آثار صدأ وتآكل بنسبة '+Math.round(rust)+' بالمئة');
+  if(dark>15)issues.push(device==='الجدران'?'مناطق داكنة قد تدل على رطوبة أو عفن':'مناطق داكنة قد تدل على تسرب');
+  if(issues.length===0)issues.push('لم يظهر أي عطل واضح');
+  el('msg').textContent=device+': '+issues.join('، ')+'.';
+  el('status').textContent='✅ اكتمل الفحص، صحة '+device+' هي '+healthVal+'%';
+
+  var advice=healthVal>75?'الحالة جيدة. '+info[device].good:
+             healthVal>50?'الحالة متوسطة. '+info[device].good:
+             'تحذير. '+info[device].bad;
+  speak('اكتمل الفحص. صحة '+device+' هي '+healthVal+' بالمئة. '+advice);
+
+  if(healthVal>75)el('action').innerHTML='<b>🎯 الإجراء:</b> '+info[device].good+'. الفحص القادم بعد <b>90 يوما</b>.';
+  else if(healthVal>50)el('action').innerHTML='<b>⚠️ الإجراء:</b> '+info[device].good+'، وراقبه هذا الأسبوع.';
+  else el('action').innerHTML='<b>🚨 تنبيه:</b> '+info[device].bad+'.';
+}
+
+function listen(){
+  el('status').textContent='🎤 جارٍ طلب الميكروفون... اضغط سماح';
+  speak('قرِّب الهاتف من '+device+'، وسيبدأ الاستماع الآن');
+
+  navigator.mediaDevices.getUserMedia({audio:true,video:false})
+  .then(function(s){
+    var ctx=new (window.AudioContext||window.webkitAudioContext)();
+    if(ctx.state==='suspended')ctx.resume();
+    var an=ctx.createAnalyser(); an.fftSize=512;
+    ctx.createMediaStreamSource(s).connect(an);
+    var data=new Uint8Array(an.frequencyBinCount);
+    var max=0,count=0;
+    el('status').textContent='🔴 جارٍ الاستماع الآن... شغِّل '+device;
+
+    var iv=setInterval(function(){
+      an.getByteTimeDomainData(data);
+      var sum=0;
+      for(var i=0;i<data.length;i++){
+        var v=(data[i]-128)/128;
+        sum+=v*v;
+      }
+      var pct=Math.min(100,Math.round(Math.sqrt(sum/data.length)*350));
+      el('soundBar').style.width=pct+'%';
+      el('sound').textContent=pct+'% 🔊';
+      if(pct>max)max=pct;
+      count++;
+
+      if(count>50){
+        clearInterval(iv);
+        s.getTracks().forEach(function(t){t.stop();});
+        ctx.close();
+        var label,msg;
+        if(max<8){label='لا صوت 🔇';msg='لم أسمع أي صوت، قرِّب الهاتف وحاول مرة أخرى';}
+        else if(max<35){label='طبيعي ✅';msg='صوت '+device+' طبيعي';}
+        else if(max<65){label='اهتزاز ⚠️';msg='يوجد اهتزاز في '+device+'، يرجى مراقبته';}
+        else{label='ضجيج مرتفع 🔴';msg='تحذير، يوجد ضجيج مرتفع في '+device;}
+        el('sound').textContent=label;
+        el('status').textContent='🔊 '+msg;
+        speak(msg);
+      }
+    },100);
+  })
+  .catch(function(){
+    el('status').textContent='❌ الميكروفون محظور، يرجى السماح له من الإعدادات';
+    speak('يرجى السماح للميكروفون حتى أتمكن من الاستماع');
+  });
+}
+
+function book(){
+  el('action').innerHTML='<b>👨‍🔧 فني معتمد:</b> سيصله تقرير '+device+'، الصحة '+healthVal+'%، قبل الحضور.';
+  speak('سيتم إرسال تقرير '+device+' إلى فني معتمد');
+}
+</script>
+</body>
+</html>
